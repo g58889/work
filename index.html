@@ -1064,7 +1064,7 @@ const A={
   async saveWsName(){const n=fv(topSheet().el,'s_ws');if(!n)return toast('請輸入名稱');try{await B.updateWs({name:n});toast('已更新')}catch(e){toast('更新失敗')}},
   async saveCats(el){const list=[...new Set(fv(topSheet().el,el.dataset.src).split('\n').map(s=>s.trim()).filter(Boolean))];if(!list.length)return toast('至少要有一個');
     try{await B.updateWs({[el.dataset.k]:list});toast('已儲存')}catch(e){toast('儲存失敗')}},
-  async invite(){try{const code=await B.newInvite(),link=location.origin+location.pathname+'?join='+code;
+  async invite(){try{const code=await B.newInvite(),link=location.origin+location.pathname+'?openExternalBrowser=1&join='+code;
     topSheet().el.querySelector('#invOut').innerHTML='<p style="margin-top:8px">把這個連結傳給對方，對方登入後就會加入：</p><div class="link">'+esc(link)+'</div><button class="btn pri" data-act="copy" data-v="'+esc(link)+'">複製邀請連結</button><p class="meta">或請對方在加入畫面輸入邀請碼：<b>'+esc(code)+'</b></p>'}catch(e){toast(e.message||'產生失敗')}},
   async rmMember(el){if(!await ask('移除成員？',esc(realName(el.dataset.id))+' 將無法再讀取這個工作空間。','移除','danger'))return;try{await B.removeMember(el.dataset.id);toast('已移除')}catch(e){toast('移除失敗')}},
   copy(el){copyText(el.dataset.v)},
@@ -1085,9 +1085,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='cmIn'
 /* ───────── 登入與加入 ───────── */
 const AUTH_ERR={'auth/invalid-credential':'帳號或密碼錯誤','auth/wrong-password':'密碼錯誤','auth/user-not-found':'找不到這個帳號','auth/email-already-in-use':'這個 Email 已經註冊過，請直接登入','auth/weak-password':'密碼至少要 6 個字','auth/invalid-email':'Email 格式不正確','auth/popup-blocked':'登入視窗被擋住了，請改用 Email 登入，或允許彈出視窗','auth/popup-closed-by-user':'登入視窗已關閉','auth/network-request-failed':'連不上網路','auth/unauthorized-domain':'這個網址尚未加入 Firebase 的授權網域（請看部署說明）','auth/operation-not-allowed':'這種登入方式尚未在 Firebase 啟用（請看部署說明）','auth/too-many-requests':'嘗試太多次，請稍後再試'};
 function show(which){$('#splash').hidden=true;$('#auth').hidden=which!=='auth';$('#app').hidden=which!=='app'}
+const INAPP=/\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger/i.test(navigator.userAgent)||/Android.+; wv\)/.test(navigator.userAgent);
 function renderLogin(mode){mode=mode||'in';show('auth');
   $('#auth').innerHTML='<img class="logo" src="icon-192.png" alt=""><h1>工作夥伴</h1><p class="lead">藝術品木雕與土方工程的共用進度管理</p>'
   +(sessionStorage.getItem('duo_join')?'<div class="notice">你收到一份邀請，登入後就會加入工作空間。</div>':'')
+  +(INAPP?'<div class="notice">你現在是用 LINE 這類 App 內建的瀏覽器開啟，Google 登入會被擋。請點畫面角落的選單，選「使用預設瀏覽器開啟」後再登入。</div>':'')
   +'<p class="err" id="aErr"></p><button class="btn" id="gBtn">使用 Google 帳號登入</button><div class="or">或使用 Email</div>'
   +'<form id="aForm"><label class="f"><span>Email</span><input class="inp" id="aEmail" type="email" autocomplete="username" required></label>'
   +'<label class="f"><span>密碼'+(mode==='up'?'（至少 6 個字）':'')+'</span><input class="inp" id="aPw" type="password" autocomplete="'+(mode==='up'?'new-password':'current-password')+'" required minlength="6"></label>'
@@ -1106,7 +1108,7 @@ function renderOnboard(msg){show('auth');const j=sessionStorage.getItem('duo_joi
   +'<div class="center"><button class="txtbtn" id="oOut">登出，換一個帳號</button></div>';
   const name=()=>{const n=$('#oName').value.trim();if(!n)$('#aErr').textContent='請先輸入你的顯示名稱';return n};
   const busy=(b,t)=>{b.disabled=!!t;if(t){b.dataset.t=b.textContent;b.textContent=t}else b.textContent=b.dataset.t};
-  $('#oJoin').onclick=async e=>{const n=name();if(!n)return;const raw=$('#oCode').value.trim().replace(/^.*join=/,''),i=raw.lastIndexOf('-');
+  $('#oJoin').onclick=async e=>{const n=name();if(!n)return;const raw=$('#oCode').value.trim().replace(/^.*join=/,'').replace(/[&#\s].*$/,''),i=raw.lastIndexOf('-');
     if(i<1){$('#aErr').textContent='邀請碼格式不正確';return}busy(e.target,'加入中…');
     try{const ws=await B.joinWs(raw.slice(0,i),raw.slice(i+1).toUpperCase(),n);sessionStorage.removeItem('duo_join');enter(ws)}
     catch(er){busy(e.target);$('#aErr').textContent=er.code==='permission-denied'?'邀請碼無效或已被使用，請對方重新產生':'加入失敗：'+(er.message||er.code)}};
@@ -1129,6 +1131,7 @@ async function onAuth(u){S.user=u;
 
 /* ───────── 啟動 ───────── */
 (function boot(){
+  const qs=new URLSearchParams(location.search);if(/\bLine\//i.test(navigator.userAgent)&&!qs.has('openExternalBrowser')){qs.set('openExternalBrowser','1');location.replace(location.pathname+'?'+qs.toString())}
   const j=new URLSearchParams(location.search).get('join');if(j)sessionStorage.setItem('duo_join',j);
   const cfg=window.FIREBASE_CONFIG;B=cfg&&cfg.apiKey?Cloud:Local;
   B.start(cfg,onAuth).catch(e=>{console.error(e);$('#splash').innerHTML='<p style="padding:0 24px;text-align:center">系統載入失敗，請確認網路連線後重新整理。<br><small>'+esc(e.message||e)+'</small></p><button class="btn pri" style="width:auto;padding:0 28px" onclick="location.reload()">重新整理</button>'});
