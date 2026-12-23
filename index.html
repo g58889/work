@@ -1104,7 +1104,7 @@ function renderOnboard(msg){show('auth');const j=sessionStorage.getItem('duo_joi
   $('#auth').innerHTML='<img class="logo" src="icon-192.png" alt=""><h1>加入工作空間</h1><p class="lead">'+esc(S.user.email)+'</p><p class="err" id="aErr">'+esc(msg||'')+'</p>'
   +'<label class="f"><span>你的顯示名稱（對方會看到）</span><input class="inp" id="oName" value="'+esc(S.user.name)+'" placeholder="例：阿明、老闆"></label>'
   +'<div class="box"><h3>我有邀請碼</h3><input class="inp" id="oCode" value="'+esc(j)+'" placeholder="貼上對方給你的邀請碼" style="margin-bottom:10px" autocapitalize="off" autocomplete="off"><button class="btn pri" id="oJoin" style="margin:0">加入</button></div>'
-  +'<div class="box"><h3>我要建立新的工作空間</h3><input class="inp" id="oWs" placeholder="工作空間名稱，例：木雕與土方" style="margin-bottom:10px"><button class="btn" id="oCreate" style="margin:0">建立</button></div>'
+  +(j?'<div class="center"><button class="txtbtn" id="oNoInv">我沒有邀請，要自己建立新的工作空間</button></div>':'<div class="box"><h3>我要建立新的工作空間</h3><input class="inp" id="oWs" placeholder="工作空間名稱，例：木雕與土方" style="margin-bottom:10px"><button class="btn" id="oCreate" style="margin:0">建立</button></div>')
   +'<div class="center"><button class="txtbtn" id="oOut">登出，換一個帳號</button></div>';
   const name=()=>{const n=$('#oName').value.trim();if(!n)$('#aErr').textContent='請先輸入你的顯示名稱';return n};
   const busy=(b,t)=>{b.disabled=!!t;if(t){b.dataset.t=b.textContent;b.textContent=t}else b.textContent=b.dataset.t};
@@ -1112,7 +1112,7 @@ function renderOnboard(msg){show('auth');const j=sessionStorage.getItem('duo_joi
     if(i<1){$('#aErr').textContent='邀請碼格式不正確';return}busy(e.target,'加入中…');
     try{const ws=await B.joinWs(raw.slice(0,i),raw.slice(i+1).toUpperCase(),n);sessionStorage.removeItem('duo_join');enter(ws)}
     catch(er){busy(e.target);$('#aErr').textContent=er.code==='permission-denied'?'邀請碼無效或已被使用，請對方重新產生':'加入失敗：'+(er.message||er.code)}};
-  $('#oCreate').onclick=async e=>{const n=name();if(!n)return;busy(e.target,'建立中…');
+  if(j){$('#oNoInv').onclick=()=>{sessionStorage.removeItem('duo_join');renderOnboard()}}else $('#oCreate').onclick=async e=>{const n=name();if(!n)return;busy(e.target,'建立中…');
     try{enter(await B.createWs($('#oWs').value.trim()||'我們的工作',n))}catch(er){busy(e.target);$('#aErr').textContent=er.code==='permission-denied'?'建立失敗：資料庫規則尚未設定好（請看部署說明）':'建立失敗：'+(er.message||er.code)}};
   $('#oOut').onclick=()=>B.logout()}
 let entered=false;
